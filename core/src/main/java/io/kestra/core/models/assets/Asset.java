@@ -67,6 +67,9 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
     /** On a retired asset, the id of the managed asset that took its place. */
     public static final String MANAGED_AS_METADATA_KEY = "managedAs";
 
+    /** Metadata keys a write always replaces rather than merges, since each holds one writer's full list. */
+    private static final Set<String> REPLACED_METADATA_KEYS = Set.of(ADDRESSES_METADATA_KEY, LEARNED_ADDRESSES_METADATA_KEY);
+
     public static final Set<String> CONDITION_FIELDS = Set.of("namespace", "id", "type", "displayName", "description", "status", "ttl", "owner");
 
     public static final String METADATA_PREFIX = "metadata.";
@@ -212,6 +215,8 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
         {
             if (value == null) {
                 mergedMetadata.remove(key);
+            } else if (REPLACED_METADATA_KEYS.contains(key)) {
+                mergedMetadata.put(key, value);
             }
         });
         this.metadata = mergedMetadata;
@@ -368,6 +373,11 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
 
     public Asset withAssetActions(List<FlowAction> assetActions) {
         this.assetActions = assetActions;
+        return this;
+    }
+
+    public Asset withDisplayName(String displayName) {
+        this.displayName = displayName;
         return this;
     }
 
