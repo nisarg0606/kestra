@@ -172,6 +172,7 @@ public class Docker extends TaskRunner<Docker.DockerTaskRunnerDetailResult> {
     private static final Pattern NEWLINE_PATTERN = Pattern.compile("([^\\r\\n]+)[\\r\\n]+");
 
     private static final String VOLUME_ENABLED_CONFIG = "volume-enabled";
+    private static final String TASKRUN_ATTEMPT_LABEL = "kestra.io/taskrun-attempt";
     // Matches the wording of Docker Engine; other engines may word it differently and then surface their original exception.
     private static final String MISSING_BIND_SOURCE_MESSAGE = "bind source path does not exist";
     private static final List<String> DOCKER_SOCKET_ERROR_MESSAGES = List.of(
@@ -450,16 +451,22 @@ public class Docker extends TaskRunner<Docker.DockerTaskRunnerDetailResult> {
             boolean resumeEnabled = Boolean.TRUE.equals(resumeProp);
 
             String containerId = null;
+            Map<String, String> resumedContainerLabels = null;
 
-            if (resumeEnabled) {
+            int attemptsCount = attemptsCount(runContext);
+            if (resumeEnabled && attemptsCount > 0) {
+                // A resubmitted task run carries one more attempt than the run that created its container.
+                Map<String, String> previousAttemptLabels = new HashMap<>(labels);
+                previousAttemptLabels.put(TASKRUN_ATTEMPT_LABEL, String.valueOf(attemptsCount - 1));
                 List<Container> existing = dockerClient.listContainersCmd()
                     .withShowAll(true)
-                    .withLabelFilter(labels)
+                    .withLabelFilter(previousAttemptLabels)
                     .exec();
 
                 if (!existing.isEmpty()) {
                     containerId = existing.getFirst().getId();
                     containerIdRef.set(containerId);
+                    resumedContainerLabels = previousAttemptLabels;
                     logger.debug("Resuming existing container: {}", containerId);
                 }
             }
@@ -596,7 +603,7 @@ public class Docker extends TaskRunner<Docker.DockerTaskRunnerDetailResult> {
                         logger.debug("Attaching to logs of container {}", containerId);
                     }
                     if (needVolume && FileHandlingStrategy.VOLUME.equals(strategy)) {
-                        List<String> labelsList = labels.entrySet()
+                        List<String> labelsList = resumedContainerLabels.entrySet()
                             .stream()
                             .map(entry -> String.join("=", entry.getKey(), entry.getValue()))
                             .toList();
@@ -840,6 +847,14 @@ public class Docker extends TaskRunner<Docker.DockerTaskRunnerDetailResult> {
         }
 
         return false;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static int attemptsCount(final RunContext runContext) {
+        return Optional.ofNullable((Map<String, Object>) runContext.getVariables().get("taskrun"))
+            .map(taskrun -> taskrun.get("attemptsCount"))
+            .map(count -> ((Number) count).intValue())
+            .orElse(0);
     }
 
     private static String missingMountSourceMessage(final String source) {
