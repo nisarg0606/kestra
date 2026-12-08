@@ -54,8 +54,14 @@ public abstract class Asset implements HasUID, SoftDeletable<Asset>, Plugin {
     /** The tools a user added to the asset by hand, which a tool's write never changes. Shown together with {@link #TOOLS_METADATA_KEY}. */
     public static final String MANUAL_TOOLS_METADATA_KEY = SYSTEM_METADATA_PREFIX + "manualTools";
 
-    /** The execution whose apply a deployment operation replays. */
+    /** The execution of the governed provisioning task that last changed the asset, shown with it. */
     public static final String LAST_EXECUTION_METADATA_KEY = SYSTEM_METADATA_PREFIX + "lastExecution";
+
+    /**
+     * The operations that can be started on the asset, such as {@code destroy}: a task's write names the ones it carries
+     * out, and Enterprise Edition records them with the flow, task and execution that wrote them.
+     */
+    public static final String OPERATIONS_METADATA_KEY = SYSTEM_METADATA_PREFIX + "operations";
 
     public static final String LAST_OPERATION_METADATA_KEY = SYSTEM_METADATA_PREFIX + "lastOperation";
 
